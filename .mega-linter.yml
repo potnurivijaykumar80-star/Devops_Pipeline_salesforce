@@ -1,0 +1,52 @@
+# Extend from shared sfdx-hardis Mega-Linter configuration :)
+EXTENDS:
+  - https://raw.githubusercontent.com/hardisgroupcom/sfdx-hardis/main/config/sfdx-hardis.mega-linter-config.yml
+
+# Generated or copied files. scripts/build/universe.mjs writes most of them from
+# training-universe.json and the lab front matter, and CI fails when they drift
+# from what it produces. A formatter rewriting them would make that check fail
+# forever, for a difference nobody made. guinea-run/vendor/ holds Three.js
+# add-ons copied as they are by scripts/build/vendor-three.mjs.
+FILTER_REGEX_EXCLUDE: (\.vscode|guinea-run/vendor/|staticresources/|^BACKLOG\.md$|^STATS\.md$|^stats/course-stats\.json$|^training-manifest\.json$|^labs/link-map\.[a-z]{2}(-[A-Z]{2})?\.md$|^mkdocs-nav\.yml$|^site-src/|^redirect-site/|^megalinter-reports/)
+
+# The annotated pictures and their fingerprints. .stamps.json maps each picture to a short hash
+# of what was drawn on it, and betterleaks reads a hash next to a key such as "github-auth" as
+# an API key: there is nothing in this folder for any linter to read.
+ADDITIONAL_EXCLUDED_DIRECTORIES:
+  - annotated
+
+# jscpd's minTokens is raised to 120 in .jscpd.json. That file is schema
+# validated and rejects a comment key, so the reason lives here: every script in
+# this repository opens with the same preamble (the ESM imports, fileURLToPath,
+# HERE and ROOT), and at the default of 50 tokens that preamble was the only
+# thing the detector ever found.
+
+# The only CSS here styles the documentation site on top of the theme Zensical
+# ships, so every selector and custom property it touches is the theme's, not
+# ours: stylelint asks us to rename things we do not own.
+DISABLE_LINTERS:
+  - CSS_STYLELINT
+  # checkov and grype take minutes on every Pull Request of the course, a
+  # learner's included, and find nothing to say about a training project: there
+  # is no infrastructure code for checkov, and trivy already scans dependencies.
+  - REPOSITORY_CHECKOV
+  - REPOSITORY_GRYPE
+  # The project has no Aura component, and with none to read this analyzer runs
+  # ESLint with every rule on over the scripts of the course instead: thousands
+  # of findings on tooling a learner never opens, printed under a warning line in
+  # the MegaLinter comment of each of their Pull Requests.
+  - SALESFORCE_CODE_ANALYZER_AURA
+
+# The shared sfdx-hardis configuration reports Apex findings without failing the
+# check. Here they fail it, as on any real project: Lab 2.5 teaches that a query
+# in a loop does not reach integration. The threshold is MegaLinter's own,
+# Moderate and above, and the Helios code and the samples a lab copies carry no
+# such finding, so only what a learner writes can turn it red.
+SALESFORCE_CODE_ANALYZER_APEX_DISABLE_ERRORS: false
+
+# trivy downloads its vulnerability database on every run, and when the
+# download is refused it fails the whole check of a Pull Request that changed
+# nothing it scans. It still runs and reports; it no longer blocks a merge on a
+# network error.
+DISABLE_ERRORS_LINTERS:
+  - REPOSITORY_TRIVY
